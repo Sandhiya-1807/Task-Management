@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -14,7 +15,6 @@ import {
   updateTask,
   updateTaskStatus,
   deleteTask,
-  loadDemoTasks,
 } from '../services/taskService';
 import { isTaskOverdue } from '../utils/dateUtils';
 import { Navbar } from '../components/Navbar';
@@ -63,10 +63,7 @@ export const DashboardPage: React.FC = () => {
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
-  // Demo tasks loader state
-  const [isLoadingDemo, setIsLoadingDemo] = useState<boolean>(false);
-
-  // Quick status update spinner state (stores task ID being updated)
+  // Quick status update spinner state
   const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
 
   // Feedback Notification Banner / Toast
@@ -130,7 +127,6 @@ export const DashboardPage: React.FC = () => {
   const filteredTasks = useMemo(() => {
     let result = [...tasks];
 
-    // Search by Title and Description
     if (filters.search.trim()) {
       const q = filters.search.toLowerCase().trim();
       result = result.filter(
@@ -140,17 +136,14 @@ export const DashboardPage: React.FC = () => {
       );
     }
 
-    // Status Filter
     if (filters.status !== 'All') {
       result = result.filter((t) => t.status === filters.status);
     }
 
-    // Priority Filter
     if (filters.priority !== 'All') {
       result = result.filter((t) => t.priority === filters.priority);
     }
 
-    // Sorting
     const priorityWeight: Record<TaskPriority, number> = {
       High: 3,
       Medium: 2,
@@ -161,9 +154,7 @@ export const DashboardPage: React.FC = () => {
       let comparison = 0;
 
       if (filters.sortBy === 'dueDate') {
-        const dateA = a.dueDate || '';
-        const dateB = b.dueDate || '';
-        comparison = dateA.localeCompare(dateB);
+        comparison = (a.dueDate || '').localeCompare(b.dueDate || '');
       } else if (filters.sortBy === 'priority') {
         comparison = priorityWeight[a.priority] - priorityWeight[b.priority];
       } else if (filters.sortBy === 'createdAt') {
@@ -236,6 +227,7 @@ export const DashboardPage: React.FC = () => {
 
   const handleConfirmDelete = async () => {
     if (!taskToDelete) return;
+
     try {
       setIsDeleting(true);
       await deleteTask(taskToDelete.id, currentUser?.uid);
@@ -249,35 +241,14 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
-  // 7. Load Demo Tasks
-  const handleLoadDemoTasks = async () => {
-    if (!currentUser?.uid) return;
-    try {
-      setIsLoadingDemo(true);
-      await loadDemoTasks(currentUser.uid);
-      showToast('Sample tasks loaded successfully.');
-    } catch (err) {
-      showToast('Failed to load demo tasks.', 'error');
-    } finally {
-      setIsLoadingDemo(false);
-    }
-  };
-
   const userName = currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Student';
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
-      {/* Top Navigation */}
-      <Navbar
-        onOpenCreateModal={handleOpenCreateModal}
-        onLoadDemoTasks={handleLoadDemoTasks}
-        isLoadingDemo={isLoadingDemo}
-        tasksCount={tasks.length}
-      />
+      <Navbar onOpenCreateModal={handleOpenCreateModal} />
 
-      {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8">
-        
+
         {/* Floating Toast Notification */}
         {toast && (
           <div
@@ -315,14 +286,13 @@ export const DashboardPage: React.FC = () => {
             </p>
           </div>
 
-          {/* Real-time sync status badge */}
           <div className="flex items-center gap-2 self-start sm:self-auto bg-white border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600 shadow-2xs">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span>Firestore Real-Time Sync Active</span>
           </div>
         </section>
 
-        {/* Real-time Error Alert if any */}
+        {/* Real-time Error Alert */}
         {tasksError && (
           <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between text-xs sm:text-sm text-rose-800">
             <div className="flex items-center gap-2">
@@ -340,14 +310,12 @@ export const DashboardPage: React.FC = () => {
           </div>
         )}
 
-        {/* Dynamic Summary Cards */}
         <StatsCards
           stats={stats}
           currentStatusFilter={filters.status}
           onSelectStatusFilter={(status) => setFilters({ ...filters, status })}
         />
 
-        {/* Search, Filters, and Sorting Controls */}
         <TaskFilters
           filters={filters}
           onFilterChange={setFilters}
@@ -357,13 +325,12 @@ export const DashboardPage: React.FC = () => {
           totalCount={tasks.length}
         />
 
-        {/* View Mode Bar (Cards vs Table) */}
         {tasks.length > 0 && (
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
               {filters.status === 'All' ? 'All Tasks' : `${filters.status} Tasks`} ({filteredTasks.length})
             </h3>
-            
+
             <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-200">
               <button
                 type="button"
@@ -378,6 +345,7 @@ export const DashboardPage: React.FC = () => {
               >
                 <LayoutGrid className="w-4 h-4" />
               </button>
+
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
@@ -395,7 +363,6 @@ export const DashboardPage: React.FC = () => {
           </div>
         )}
 
-        {/* Tasks List Area */}
         {isLoadingTasks ? (
           <div className="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-slate-200">
             <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mb-3" />
@@ -408,8 +375,6 @@ export const DashboardPage: React.FC = () => {
             isFiltered={hasActiveFilters && tasks.length > 0}
             onOpenCreateModal={handleOpenCreateModal}
             onResetFilters={handleResetFilters}
-            onLoadDemoTasks={handleLoadDemoTasks}
-            isLoadingDemo={isLoadingDemo}
           />
         ) : viewMode === 'table' ? (
           <TaskTable
@@ -433,10 +398,8 @@ export const DashboardPage: React.FC = () => {
             ))}
           </div>
         )}
-
       </main>
 
-      {/* Task Add / Edit Modal */}
       <TaskModal
         isOpen={isTaskModalOpen}
         onClose={() => {
@@ -447,7 +410,6 @@ export const DashboardPage: React.FC = () => {
         initialTask={editingTask}
       />
 
-      {/* Delete Confirmation Modal */}
       <DeleteConfirmModal
         isOpen={isDeleteModalOpen}
         task={taskToDelete}
